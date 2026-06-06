@@ -8,41 +8,163 @@
     <link rel="stylesheet" href="static/css/tailwind.css">
     <link rel="stylesheet" href="static/css/next.css">
     <title>ContainerLab Topology {{ .Name }}</title>
+    <style>
+        /* --- Layout shell --- */
+        html, body { height: 100%; margin: 0; }
+        body { background: #f8fafc; }
+        .clab-shell {
+            display: grid;
+            grid-template-columns: 260px 1fr 0;
+            grid-template-rows: 64px 1fr;
+            grid-template-areas:
+                "header header header"
+                "sidebar canvas detail";
+            height: 100vh;
+            width: 100vw;
+            transition: grid-template-columns 240ms ease;
+        }
+        .clab-shell.detail-open { grid-template-columns: 260px 1fr 320px; }
+        .clab-header  { grid-area: header;  border-bottom: 1px solid #e2e8f0; background: #fff; display:flex; align-items:center; gap: 16px; padding: 0 20px; }
+        .clab-sidebar { grid-area: sidebar; border-right: 1px solid #e2e8f0; background: #fff; overflow-y: auto; padding: 12px 16px; }
+        .clab-canvas  { grid-area: canvas;  position: relative; min-width: 0; min-height: 0; }
+        .clab-detail  { grid-area: detail;  border-left: 1px solid #e2e8f0; background: #fff; overflow-y: auto; padding: 16px; }
+
+        /* --- Header --- */
+        .clab-title { font-weight: 200; font-size: 1.25rem; color: #475569; letter-spacing: -0.01em; }
+        .clab-title .name { color: #0386d2; font-weight: 500; text-transform: uppercase; }
+        .clab-layout-btns { display: flex; }
+        .clab-layout-btns button {
+            border: 1px solid #0386d2; color: #0386d2; background: #fff;
+            padding: 6px 14px; font-size: 0.85rem; cursor: pointer;
+            transition: background 120ms, color 120ms;
+        }
+        .clab-layout-btns button:first-child { border-radius: 6px 0 0 6px; border-right: 0; }
+        .clab-layout-btns button:last-child  { border-radius: 0 6px 6px 0; }
+        .clab-layout-btns button.active { background: #0386d2; color: #fff; }
+
+        /* --- Sidebar sections --- */
+        .clab-section { margin-bottom: 18px; }
+        .clab-section h3 {
+            font-size: 0.7rem; font-weight: 600; text-transform: uppercase;
+            letter-spacing: 0.08em; color: #64748b; margin: 0 0 8px 0;
+        }
+        .clab-toggle { display: flex; align-items: center; padding: 4px 0; cursor: pointer; user-select: none; }
+        .clab-toggle input { margin-right: 8px; cursor: pointer; }
+        .clab-toggle label { font-size: 0.85rem; color: #334155; cursor: pointer; flex: 1; }
+        .clab-toggle .swatch {
+            display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+            margin-right: 8px; flex-shrink: 0;
+        }
+
+        /* --- Detail panel --- */
+        .clab-detail-header { display:flex; align-items:center; justify-content:space-between; margin-bottom: 12px; }
+        .clab-detail-header h2 { font-size: 0.85rem; font-weight: 600; color: #0f172a; margin: 0; word-break: break-all; }
+        .clab-detail-close { background: none; border: 0; cursor: pointer; color: #64748b; font-size: 18px; padding: 4px 8px; }
+        .clab-detail-close:hover { color: #0f172a; }
+        .clab-kv { display: grid; grid-template-columns: 90px 1fr; gap: 4px 10px; margin: 8px 0 14px 0; font-size: 0.8rem; }
+        .clab-kv dt { color: #64748b; }
+        .clab-kv dd { color: #0f172a; margin: 0; word-break: break-all; }
+        .clab-badge {
+            display: inline-block; padding: 2px 8px; border-radius: 999px;
+            font-size: 0.7rem; font-weight: 600; line-height: 1.4;
+        }
+        .clab-badge.kind { background: #eef2ff; color: #4338ca; }
+        .clab-empty { font-size: 0.8rem; color: #94a3b8; font-style: italic; }
+        .clab-section-divider { border-top: 1px solid #e2e8f0; margin: 12px 0; }
+
+        /* --- nx canvas --- */
+        #clab-topology { width: 100%; height: 100%; }
+    </style>
 </head>
 
 <body>
-    <div class="bg-white flex relative items-center h-screen w-screen">
-        <div class="container mx-auto px-6 flex flex-col justify-between items-center relative h-full w-full">
-            <!-- Heading -->
-            <div class="flex flex-col">
-                <h1 class="font-thin text-center text-4xl text-gray-500 py-6 w-full">
-                    ContainerLab Topology <span class="uppercase font-light text-[#0386d2]">{{ .Name }}</span>
-                </h1>
-                <!-- Layout buttons -->
-                <div class="flex items-center justify-center">
-                    <button type="button" id="h-btn" onclick="horizontal()"
-                        class="w-full border border-[#0386d2] text-base font-normal rounded-l-md text-[#0386d2] shadow-md hover:text-white hover:bg-[#0386d2] px-4 py-2">
-                        Horizontal Layout
-                    </button>
-                    <button type="button" id="v-btn" onclick="vertical()"
-                        class="w-full border-t border-b border-r border-[#0386d2] text-base font-normal rounded-r-md text-[#0386d2] shadow-md hover:text-white hover:bg-[#0386d2] px-4 py-2">
-                        Vertical Layout
-                    </button>
+    <div class="clab-shell" id="clab-shell">
+        <header class="clab-header">
+            <div class="clab-title">ContainerLab Topology <span class="name">{{ .Name }}</span></div>
+            <div style="flex:1"></div>
+            <div class="clab-layout-btns">
+                <button type="button" id="h-btn" onclick="horizontal()">Horizontal</button>
+                <button type="button" id="v-btn" onclick="vertical()">Vertical</button>
+                <button type="button" id="auto-btn" class="active" onclick="autoLayout()">Auto</button>
+            </div>
+        </header>
+
+        <aside class="clab-sidebar">
+            <div class="clab-section">
+                <h3>Node overlays</h3>
+                <div class="clab-toggle">
+                    <input type="checkbox" id="opt-asn" checked>
+                    <label for="opt-asn">Show ASN in tooltip</label>
+                </div>
+                <div class="clab-toggle">
+                    <input type="checkbox" id="opt-role" checked>
+                    <label for="opt-role">Show role + topoViewer-role</label>
+                </div>
+                <div class="clab-toggle">
+                    <input type="checkbox" id="opt-mgmt" checked>
+                    <label for="opt-mgmt">Show mgmt IPv4 / IPv6</label>
+                </div>
+                <div class="clab-toggle">
+                    <input type="checkbox" id="opt-loopbacks">
+                    <label for="opt-loopbacks">Show loopbacks + paired-with</label>
                 </div>
             </div>
-            <!-- Next UI attachment -->
-            <div id="clab-topology" class="mt-6 mb-6 w-full h-full">
+
+            <div class="clab-section">
+                <h3>Link overlays</h3>
+                <div class="clab-toggle">
+                    <input type="checkbox" id="opt-link-colour" checked>
+                    <label for="opt-link-colour">Colour links by category</label>
+                </div>
+                <div class="clab-toggle">
+                    <input type="checkbox" id="opt-link-endpoints" checked>
+                    <label for="opt-link-endpoints">Show endpoint labels</label>
+                </div>
+                <div class="clab-toggle">
+                    <input type="checkbox" id="opt-link-ip">
+                    <label for="opt-link-ip">Highlight numbered (v4/v6) links</label>
+                </div>
             </div>
-        </div>
+
+            <div class="clab-section" id="kind-legend">
+                <h3>Link categories</h3>
+                <!-- populated by JS -->
+            </div>
+
+            <div class="clab-section" id="group-filter">
+                <h3>Groups</h3>
+                <!-- populated by JS -->
+            </div>
+
+            <div class="clab-section" style="font-size: 0.7rem; color:#94a3b8;">
+                Click any link in the canvas to open its detail panel.
+            </div>
+        </aside>
+
+        <main class="clab-canvas">
+            <div id="clab-topology"></div>
+        </main>
+
+        <aside class="clab-detail" id="clab-detail">
+            <div class="clab-detail-header">
+                <h2 id="clab-detail-title">Link details</h2>
+                <button class="clab-detail-close" onclick="closeDetail()" title="Close">&times;</button>
+            </div>
+            <div id="clab-detail-body">
+                <p class="clab-empty">Select a link to inspect its networking details.</p>
+            </div>
+        </aside>
     </div>
 
     <script>
-        var data = '{{ .Data }}'
+        var data = '{{ .Data }}';
+        // Overlay JSON inlined via `containerlab graph --data-overlay FILE`.
+        // Stays null when the flag isn't used. Consumed by script.js to
+        // enrich the link-detail panel with external context (BGP, telemetry…).
         window.overlay = {{ if .Overlay }}{{ .Overlay }}{{ else }}null{{ end }};
     </script>
     <script src="static/js/next.js"></script>
     <script src="static/js/script.js"></script>
-
 </body>
 
 </html>
