@@ -395,6 +395,9 @@ type GraphOptions struct {
 	DrawIOVersion    string
 	DrawIOArgs       []string
 	StaticDirectory  string
+	// DataOverlay is the path to a JSON file inlined into the graph template
+	// as the window.overlay global.
+	DataOverlay string
 }
 
 type EventsOptions struct {

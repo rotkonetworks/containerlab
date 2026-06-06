@@ -298,6 +298,12 @@ type ContainerDetails struct {
 	IPv6Address string                `json:"ipv6_address,omitempty"`
 	Ports       []*GenericPortBinding `json:"ports,omitempty"`
 	Owner       string                `json:"owner,omitempty"`
+	// Labels are the user-defined node labels from the topology file.
+	Labels map[string]string `json:"labels,omitempty"`
+	// LoopbacksIPv4 lists addresses assigned to lo via the node's exec block.
+	LoopbacksIPv4 []string `json:"loopbacks_ipv4,omitempty"`
+	// LoopbacksIPv6 lists IPv6 addresses assigned to lo via the node's exec block.
+	LoopbacksIPv6 []string `json:"loopbacks_ipv6,omitempty"`
 }
 
 // ContainerInterfaceDetails contains information about a specific container's network interfaces.

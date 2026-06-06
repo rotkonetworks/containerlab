@@ -50,15 +50,26 @@ type GraphTopo struct {
 }
 
 type Link struct {
-	Source         string `json:"source,omitempty"`
-	SourceEndpoint string `json:"source_endpoint,omitempty"`
-	Target         string `json:"target,omitempty"`
-	TargetEndpoint string `json:"target_endpoint,omitempty"`
+	Source         string            `json:"source,omitempty"`
+	SourceEndpoint string            `json:"source_endpoint,omitempty"`
+	Target         string            `json:"target,omitempty"`
+	TargetEndpoint string            `json:"target_endpoint,omitempty"`
+	MTU            int               `json:"mtu,omitempty"`
+	Labels         map[string]string `json:"labels,omitempty"`
+	IPv4           []string          `json:"ipv4,omitempty"`
+	IPv6           []string          `json:"ipv6,omitempty"`
+	// Per-endpoint addresses mined from each node's exec block.
+	SourceIPv4 []string `json:"source_ipv4,omitempty"`
+	SourceIPv6 []string `json:"source_ipv6,omitempty"`
+	TargetIPv4 []string `json:"target_ipv4,omitempty"`
+	TargetIPv6 []string `json:"target_ipv6,omitempty"`
 }
 
 type TopoData struct {
 	Name string
 	Data template.JS
+	// Overlay is JSON inlined into the template as window.overlay.
+	Overlay template.JS
 }
 
 // noListFs embeds the http.Dir to override the Open method of a filesystem to prevent listing of
@@ -226,6 +237,7 @@ func buildGraphNode(node clabnodes.Node) clabtypes.ContainerDetails {
 		State:       clabconstants.NotApplicable,
 		IPv4Address: node.Config().MgmtIPv4Address,
 		IPv6Address: node.Config().MgmtIPv6Address,
+		Labels:      node.Config().Labels,
 	}
 }
 
@@ -253,6 +265,7 @@ func (c *CLab) BuildGraphFromDeployedLab(g *GraphTopo, containers []clabruntime.
 				State:       fmt.Sprintf("%s/%s", containers[idx].State, containers[idx].Status),
 				IPv4Address: containers[idx].GetContainerIPv4(),
 				IPv6Address: containers[idx].GetContainerIPv6(),
+				Labels:      node.Config().Labels,
 			})
 		}
 	}

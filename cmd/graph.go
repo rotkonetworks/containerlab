@@ -8,7 +8,9 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"html/template"
+	"os"
 	"sort"
 
 	"github.com/charmbracelet/log"
@@ -98,6 +100,13 @@ func graphCmd(o *Options) (*cobra.Command, error) {
 		o.Graph.StaticDirectory,
 		"Serve static files from the specified directory",
 	)
+	c.Flags().StringVarP(
+		&o.Graph.DataOverlay,
+		"data-overlay",
+		"",
+		o.Graph.DataOverlay,
+		"Path to a JSON file inlined into the graph template as window.overlay",
+	)
 	c.Flags().StringSliceVarP(
 		&o.Filter.NodeFilter,
 		"node-filter",
@@ -164,17 +173,53 @@ func graphFn(ctx context.Context, o *Options) error {
 		return gtopo.Nodes[i].Name < gtopo.Nodes[j].Name
 	})
 
+	// Mine per-node exec lines for ip addr add statements so the graph carries
+	// loopback and per-interface addresses without requiring link-level ipv4/ipv6.
+	nodeAddrs := make(map[string]clabcore.NodeExecAddresses, len(c.Nodes))
+	for name, node := range c.Nodes {
+		nodeAddrs[name] = clabcore.MineExecAddresses(node.Config().Exec)
+	}
+
+	for i := range gtopo.Nodes {
+		if na, ok := nodeAddrs[gtopo.Nodes[i].Name]; ok {
+			gtopo.Nodes[i].LoopbacksIPv4 = na.Loopbacks.IPv4
+			gtopo.Nodes[i].LoopbacksIPv6 = na.Loopbacks.IPv6
+		}
+	}
+
 	for _, l := range c.Links {
 		eps := l.GetEndpoints()
 
 		ifaceDisplayNameA := eps[0].GetIfaceDisplayName()
 		ifaceDisplayNameB := eps[1].GetIfaceDisplayName()
+		srcName := eps[0].GetNode().GetShortName()
+		tgtName := eps[1].GetNode().GetShortName()
+
+		var sV4, sV6, tV4, tV6 []string
+		if na, ok := nodeAddrs[srcName]; ok {
+			if ia, ok := na.Interfaces[ifaceDisplayNameA]; ok {
+				sV4, sV6 = ia.IPv4, ia.IPv6
+			}
+		}
+		if na, ok := nodeAddrs[tgtName]; ok {
+			if ia, ok := na.Interfaces[ifaceDisplayNameB]; ok {
+				tV4, tV6 = ia.IPv4, ia.IPv6
+			}
+		}
 
 		gtopo.Links = append(gtopo.Links, clabcore.Link{
-			Source:         eps[0].GetNode().GetShortName(),
+			Source:         srcName,
 			SourceEndpoint: ifaceDisplayNameA,
-			Target:         eps[1].GetNode().GetShortName(),
+			Target:         tgtName,
 			TargetEndpoint: ifaceDisplayNameB,
+			MTU:            l.GetMTU(),
+			Labels:         l.GetLabels(),
+			IPv4:           l.GetIPv4(),
+			IPv6:           l.GetIPv6(),
+			SourceIPv4:     sV4,
+			SourceIPv6:     sV6,
+			TargetIPv4:     tV4,
+			TargetIPv6:     tV6,
 		})
 	}
 
@@ -187,6 +232,18 @@ func graphFn(ctx context.Context, o *Options) error {
 	topoD := clabcore.TopoData{
 		Name: c.Config.Name,
 		Data: template.JS(string(b)), // skipcq: GSC-G203
+	}
+
+	if o.Graph.DataOverlay != "" {
+		overlayBytes, err := os.ReadFile(o.Graph.DataOverlay)
+		if err != nil {
+			return fmt.Errorf("reading --data-overlay %q: %w", o.Graph.DataOverlay, err)
+		}
+		var probe any
+		if err := json.Unmarshal(overlayBytes, &probe); err != nil {
+			return fmt.Errorf("parsing --data-overlay %q: %w", o.Graph.DataOverlay, err)
+		}
+		topoD.Overlay = template.JS(string(overlayBytes)) // skipcq: GSC-G203
 	}
 
 	return c.ServeTopoGraph(o.Graph.Template, o.Graph.StaticDirectory, o.Graph.Server, topoD)

@@ -54,6 +54,21 @@ func (l *LinkCommonParams) GetVars() map[string]any {
 	return l.Vars
 }
 
+// GetLabels returns the link-level labels.
+func (l *LinkCommonParams) GetLabels() map[string]string {
+	return l.Labels
+}
+
+// GetIPv4 returns the link-level IPv4 prefixes.
+func (l *LinkCommonParams) GetIPv4() []string {
+	return l.IPv4
+}
+
+// GetIPv6 returns the link-level IPv6 prefixes.
+func (l *LinkCommonParams) GetIPv6() []string {
+	return l.IPv6
+}
+
 // LinkDefinition represents a link definition in the topology file.
 type LinkDefinition struct {
 	Type string  `yaml:"type,omitempty"`
@@ -351,6 +366,12 @@ type Link interface {
 	GetMTU() int
 	// GetVars returns the link-level vars.
 	GetVars() map[string]any
+	// GetLabels returns the link-level labels.
+	GetLabels() map[string]string
+	// GetIPv4 returns the link-level IPv4 prefixes.
+	GetIPv4() []string
+	// GetIPv6 returns the link-level IPv6 prefixes.
+	GetIPv6() []string
 }
 
 func extractHostNodeInterfaceData(

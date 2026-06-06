@@ -38,6 +38,7 @@
 
     <script>
         var data = '{{ .Data }}'
+        window.overlay = {{ if .Overlay }}{{ .Overlay }}{{ else }}null{{ end }};
     </script>
     <script src="static/js/next.js"></script>
     <script src="static/js/script.js"></script>
